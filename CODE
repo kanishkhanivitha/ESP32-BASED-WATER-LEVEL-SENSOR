@@ -1,0 +1,225 @@
+#include <Wire.h>
+#include <DFRobot_RGBLCD1602.h>
+#include <Servo.h>
+
+DFRobot_RGBLCD1602 lcd(16, 2);
+Servo myServo;
+
+int pins[7] = {2, 3, 4, 5, 6, 7, 8};
+
+int buzzer = 11;
+int servoPin = 9;
+
+char keys[12] = {
+  '1','2','3','4','5','6',
+  '7','8','9','*','0','#'
+};
+
+int firstPin[12];
+int secondPin[12];
+
+String password = "1234";
+String entered = "";
+
+// Scan keypad wires
+bool scanKey(int &a, int &b) {
+
+  for (int i = 0; i < 7; i++) {
+    pinMode(pins[i], INPUT_PULLUP);
+  }
+
+  for (int i = 0; i < 7; i++) {
+
+    digitalWrite(pins[i], LOW);
+    pinMode(pins[i], OUTPUT);
+
+    delayMicroseconds(50);
+
+    for (int j = i + 1; j < 7; j++) {
+
+      if (digitalRead(pins[j]) == LOW) {
+        a = i;
+        b = j;
+
+        pinMode(pins[i], INPUT_PULLUP);
+        return true;
+      }
+    }
+
+    pinMode(pins[i], INPUT_PULLUP);
+  }
+
+  return false;
+}
+
+// Wait for button release
+void waitRelease() {
+  int a, b;
+
+  while (scanKey(a, b)) {
+    delay(10);
+  }
+
+  delay(50);
+}
+
+// Learn keypad connections
+void calibrateKeypad() {
+
+  for (int k = 0; k < 12; k++) {
+
+    lcd.clear();
+    lcd.print("Press key:");
+    lcd.setCursor(0, 1);
+    lcd.print(keys[k]);
+
+    int a, b;
+
+    while (true) {
+
+      if (scanKey(a, b)) {
+
+        delay(30);
+
+        int x, y;
+
+        if (scanKey(x, y) && a == x && b == y) {
+
+          firstPin[k] = a;
+          secondPin[k] = b;
+
+          waitRelease();
+          break;
+        }
+      }
+    }
+  }
+
+  lcd.clear();
+  lcd.print("Setup Complete");
+  delay(1500);
+}
+
+// Read keypad
+char readKeypad() {
+
+  int a, b;
+
+  if (scanKey(a, b)) {
+
+    delay(30);
+
+    int x, y;
+
+    if (scanKey(x, y) && a == x && b == y) {
+
+      waitRelease();
+
+      for (int k = 0; k < 12; k++) {
+
+        if (firstPin[k] == a &&
+            secondPin[k] == b) {
+          return keys[k];
+        }
+      }
+    }
+  }
+
+  return '\0';
+}
+
+// Display password prompt
+void showPrompt() {
+
+  lcd.clear();
+  lcd.setRGB(0, 100, 255);
+  lcd.print("Enter Password");
+}
+
+void setup() {
+
+  lcd.init();
+  lcd.setRGB(0, 100, 255);
+
+  myServo.attach(servoPin);
+  myServo.write(0);
+
+  pinMode(buzzer, OUTPUT);
+  digitalWrite(buzzer, LOW);
+
+  lcd.print("SMART DOOR LOCK");
+  delay(2000);
+
+  calibrateKeypad();
+
+  showPrompt();
+}
+
+void loop() {
+
+  char key = readKeypad();
+
+  if (key == '\0') return;
+
+  // Clear password
+  if (key == '*') {
+
+    entered = "";
+    showPrompt();
+  }
+
+  // Submit password
+  else if (key == '#') {
+
+    lcd.clear();
+
+    if (entered == password) {
+
+      // Correct password
+      lcd.setRGB(0, 255, 0);
+      lcd.print("Access Granted");
+
+      lcd.setCursor(0, 1);
+      lcd.print("Door Open");
+
+      myServo.write(90);
+
+      delay(5000);
+
+      myServo.write(0);
+
+      lcd.clear();
+      lcd.print("Door Locked");
+
+      delay(1000);
+    }
+
+    else {
+
+      // Wrong password
+      lcd.setRGB(255, 0, 0);
+      lcd.print("Wrong Password");
+
+      lcd.setCursor(0, 1);
+      lcd.print("Try Again!");
+
+      digitalWrite(buzzer, HIGH);
+      delay(1000);
+      digitalWrite(buzzer, LOW);
+
+      delay(1500);
+    }
+
+    entered = "";
+    showPrompt();
+  }
+
+  // Enter numbers
+  else if (entered.length() < 4) {
+
+    entered += key;
+
+    lcd.setCursor(0, 1);
+    lcd.print("                ");
+
+    lcd.setCursor(0, 1);cO
